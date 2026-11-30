@@ -431,6 +431,10 @@ class CaseInsensitiveDict(dict):
         super().__delitem__(key)
         del self.proxy[k.lower()]
 
+    def clear(self):
+        self.proxy.clear()
+        super().clear()
+
     def __getitem__(self, k):
         key = self.proxy[k.lower()]
         return super().__getitem__(key)

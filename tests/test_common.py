@@ -333,6 +333,14 @@ class CaseInsensitiveDictTest(TestCase):
         cid.update({'KeY': 'value'})
         self.assertEqual(cid['kEy'], 'value')
 
+    def test_clear_removes_keys_case_insensitively(self):
+        cid = CaseInsensitiveDict({'KeY': 'value'})
+        self.assertIn('key', cid)
+        cid.clear()
+        self.assertNotIn('key', cid)
+        self.assertIsNone(cid.get('KEY'))
+        self.assertEqual(len(cid), 0)
+
 
 class SafeStringEqualsTest(TestCase):
 
