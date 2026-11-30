@@ -521,7 +521,7 @@ def parse_expires(params):
                 except ValueError:
                     # no change from str
                     expires_at = params.get('expires_at')
-    if _expires_at is None and expires_in:
+    if _expires_at is None and expires_in is not None:
         expires_at = round(time.time()) + expires_in
         _expires_at = expires_at
     return expires_in, expires_at, _expires_at

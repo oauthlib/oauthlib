@@ -315,6 +315,7 @@ class ParameterTests(TestCase):
     def test_parse_expires(self):
         for title, arg, expected in [
                 ('none', (None, None), (None, None, None)),
+                ('expires_in zero', (0, None), (0, 1000, 1000)),
                 ('expires_in only', (3600, None), (3600, 4600, 4600)),
                 ('expires_in and expires_at', (3600, 200), (3600, 200, 200)),
                 ('expires_in and expires_at float', (3600, 200.42), (3600, 200.42, 200.42)),
