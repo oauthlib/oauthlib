@@ -503,36 +503,29 @@ class ErrorResponseTest(TestCase):
 
     def test_invalid_content_type(self):
         """
-        Test that requests with invalid content-type raise UnsupportedContentTypeError
+        Unsupported media types are malformed requests, not OAuth extensions.
         """
         self.validator.authenticate_client.side_effect = self.set_client
 
         uri = "http://i/b/token/"
-        expected_content_type = "application/x-www-form-urlencoded"
+        expected_error = {
+            'error': 'invalid_request',
+            'error_description': 'Invalid Content-Type. Must be: application/x-www-form-urlencoded',
+        }
         invalid_headers = {
             'Content-Type': 'application/json'
         }
 
-        try:
-            _h, _b, _s = self.web.create_token_response(uri,
-                    body='grant_type=access_token&code=123', headers=invalid_headers)
-            self.fail('This should have failed with UnsupportedContentTypeError')
-        except errors.UnsupportedContentTypeError as ire:
-            self.assertIn(expected_content_type, ire.description)
-
-        try:
-            _h, _b, _s = self.legacy.create_token_response(uri,
-                    body='grant_type=access_token&code=123', headers=invalid_headers)
-            self.fail('This should have failed with UnsupportedContentTypeError')
-        except errors.UnsupportedContentTypeError as ire:
-            self.assertIn(expected_content_type, ire.description)
-
-        try:
-            _h, _b, _s = self.backend.create_token_response(uri,
-                    body='grant_type=access_token&code=123', headers=invalid_headers)
-            self.fail('This should have failed with UnsupportedContentTypeError')
-        except errors.UnsupportedContentTypeError as ire:
-            self.assertIn(expected_content_type, ire.description)
+        for server in (self.web, self.legacy, self.backend):
+            with self.subTest(server=type(server).__name__):
+                with self.assertRaises(errors.UnsupportedContentTypeError) as caught:
+                    server.create_token_response(uri,
+                            body='grant_type=access_token&code=123', headers=invalid_headers)
+                self.assertEqual(expected_error, json.loads(caught.exception.json))
+                self.assertEqual(400, caught.exception.status_code)
+                self.assertIsInstance(caught.exception, errors.InvalidRequestFatalError)
+        self.validator.authenticate_client.assert_not_called()
+        self.validator.save_bearer_token.assert_not_called()
 
     def test_invalid_post_request(self):
         self.validator.authenticate_client.side_effect = self.set_client

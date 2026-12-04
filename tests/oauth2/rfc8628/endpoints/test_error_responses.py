@@ -121,11 +121,28 @@ class ErrorResponseTest(TestCase):
     def test_invalid_content_type(self):
         request = self.build_request()
         request.headers["Content-Type"] = "application/json"
-        self.assert_request_raises(
-            errors.UnsupportedContentTypeError,
-            request,
-            "Invalid Content-Type. Must be: application/x-www-form-urlencoded",
-        )
+        expected_error = {
+            "error": "invalid_request",
+            "error_description": "Invalid Content-Type. Must be: application/x-www-form-urlencoded",
+        }
+        with self.assertRaises(errors.UnsupportedContentTypeError) as caught:
+            self.device.validate_device_authorization_request(request)
+        self.assertEqual(expected_error, json.loads(caught.exception.json))
+        self.assertEqual(400, caught.exception.status_code)
+        self.assertIsInstance(caught.exception, errors.InvalidRequestFatalError)
+
+        with self.assertRaises(errors.InvalidRequestFatalError) as caught:
+            self.device.create_device_authorization_response(
+                uri=request.uri,
+                http_method=request.http_method,
+                body=request.body,
+                headers=request.headers,
+            )
+        self.assertIsInstance(caught.exception, errors.UnsupportedContentTypeError)
+        self.assertEqual(expected_error, json.loads(caught.exception.json))
+        self.assertEqual(400, caught.exception.status_code)
+        self.validator.authenticate_client.assert_not_called()
+        self.validator.validate_client_id.assert_not_called()
 
     def test_content_type_with_charset_accepted(self):
         request = self.build_request()

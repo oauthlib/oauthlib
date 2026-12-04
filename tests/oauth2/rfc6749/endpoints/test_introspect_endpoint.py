@@ -175,6 +175,8 @@ class IntrospectEndpointTest(TestCase):
         h, b, s = endpoint.create_introspect_response(self.uri,
                 headers={'Content-Type': 'application/json'}, body=body)
         self.assertEqual(h, self.resp_h)
-        self.assertEqual(loads(b)['error'], 'unsupported_content_type')
+        self.assertEqual(loads(b)['error'], 'invalid_request')
         self.assertIn('application/x-www-form-urlencoded', loads(b)['error_description'])
         self.assertEqual(s, 400)
+        self.validator.authenticate_client.assert_not_called()
+        self.validator.introspect_token.assert_not_called()

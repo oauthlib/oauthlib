@@ -4,6 +4,11 @@ Changelog
 Unreleased:
 ------------------
 OAuth2.0 Provider:
+* #1019: Unsupported request Content-Type now uses the standard
+  ``invalid_request`` error code for token, revocation, introspection, and
+  device authorization endpoints. ``UnsupportedContentTypeError`` remains
+  available and now inherits from ``InvalidRequestFatalError``. HTTP 400
+  and the descriptive error message are unchanged. Reported by ``@dopry``.
 * **Breaking**: #988: PKCE parameters are now validated against RFC 7636
   syntax. ``code_verifier`` must be 43-128 unreserved ASCII characters
   (``[A-Za-z0-9-._~]``) at the token endpoint (rejected with ``invalid_grant``)
