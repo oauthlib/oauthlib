@@ -322,12 +322,13 @@ class UnauthorizedClientError(OAuth2Error):
     """
     error = 'unauthorized_client'
 
-class UnsupportedContentTypeError(OAuth2Error):
+class UnsupportedContentTypeError(InvalidRequestFatalError):
     """
     The authorization server does not support the
     media type transmitted in the request.
+
+    This is an ``invalid_request`` error as defined in RFC 6749 section 5.2.
     """
-    error = 'unsupported_content_type'
 
 class UnsupportedGrantTypeError(OAuth2Error):
     """
