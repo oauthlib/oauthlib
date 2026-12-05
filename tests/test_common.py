@@ -288,20 +288,57 @@ class RequestTest(TestCase):
         self.assertEqual(r.token, 'banana')
 
     def test_resource_param_from_body(self):
-        """RFC 8707: resource parameter should be accessible via request.resource."""
+        """RFC 8707: a single resource parameter is exposed as a list via
+        request.resource."""
         r = Request(URI, http_method='POST',
                     body='grant_type=authorization_code&resource=https%3A%2F%2Fapi.example.com')
-        self.assertEqual(r.resource, 'https://api.example.com')
+        self.assertEqual(r.resource, ['https://api.example.com'])
 
     def test_resource_param_from_query(self):
-        """RFC 8707: resource parameter in query string should be accessible."""
+        """RFC 8707: a single resource parameter in the query string is
+        exposed as a list."""
         r = Request(URI + '?resource=https%3A%2F%2Fapi.example.com')
-        self.assertEqual(r.resource, 'https://api.example.com')
+        self.assertEqual(r.resource, ['https://api.example.com'])
+
+    def test_resource_param_from_dict_body(self):
+        """RFC 8707: a single resource parameter supplied through a dict body
+        is exposed as a list."""
+        r = Request(URI, http_method='POST',
+                    body={'grant_type': 'authorization_code',
+                          'resource': 'https://api.example.com'})
+        self.assertEqual(r.resource, ['https://api.example.com'])
 
     def test_resource_param_defaults_to_none(self):
         """RFC 8707: resource should be None when not provided."""
         r = Request(URI, body='grant_type=authorization_code')
         self.assertIsNone(r.resource)
+
+    def test_repeated_resource_params_from_body(self):
+        """RFC 8707 §2: repeated resource parameters in the body must all be
+        exposed, not collapsed to the last value."""
+        r = Request(URI, http_method='POST',
+                    body='grant_type=authorization_code'
+                         '&resource=https%3A%2F%2Fapi.example.com%2Fa'
+                         '&resource=https%3A%2F%2Fapi.example.com%2Fb')
+        self.assertEqual(r.resource, ['https://api.example.com/a',
+                                      'https://api.example.com/b'])
+
+    def test_repeated_resource_params_from_query(self):
+        """RFC 8707 §2: repeated resource parameters in the query string must
+        all be exposed, not collapsed to the last value."""
+        r = Request(URI + '?resource=https%3A%2F%2Fapi.example.com%2Fa'
+                          '&resource=https%3A%2F%2Fapi.example.com%2Fb')
+        self.assertEqual(r.resource, ['https://api.example.com/a',
+                                      'https://api.example.com/b'])
+
+    def test_repeated_resource_params_across_query_and_body(self):
+        """Repeated resource values split across the query string and the body
+        must all be exposed, preserving query-then-body order."""
+        r = Request(URI + '?resource=https%3A%2F%2Fapi.example.com%2Fa',
+                    http_method='POST',
+                    body='resource=https%3A%2F%2Fapi.example.com%2Fb')
+        self.assertEqual(r.resource, ['https://api.example.com/a',
+                                      'https://api.example.com/b'])
 
     def test_sanitized_request_non_debug_mode(self):
         """make sure requests are sanitized when in non debug mode.

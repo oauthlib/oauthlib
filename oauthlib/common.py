@@ -513,8 +513,21 @@ class Request:
             "login_hint": None,
             "acr_values": None
         }
-        self._params.update(dict(urldecode(self.uri_query)))
-        self._params.update(dict(self.decoded_body or []))
+        query_params = urldecode(self.uri_query)
+        body_params = self.decoded_body or []
+        self._params.update(dict(query_params))
+        self._params.update(dict(body_params))
+
+        # RFC 8707 §2 permits the ``resource`` parameter to appear multiple
+        # times. Collapsing it through ``dict`` above would silently keep only
+        # the last value, so always expose the supplied values as a list, in
+        # query-then-body order, even when there is only one. It stays
+        # ``None`` when the parameter is absent, like ``scopes``.
+        resources = [value for key, value in
+                     query_params + body_params
+                     if key == "resource"]
+        if resources:
+            self._params["resource"] = resources
 
     def __getattr__(self, name):
         if name in self._params:
