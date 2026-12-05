@@ -7,13 +7,45 @@ import hashlib
 import hmac
 import json
 import logging
+import re
 
 from oauthlib import common
 
 from .. import errors
-from .base import GrantTypeBase
+from .base import GrantTypeBase, revalidate_response_mode
 
 log = logging.getLogger(__name__)
+
+# RFC 7636 Section 4.1: code_verifier = 43*128unreserved
+# unreserved = ALPHA / DIGIT / "-" / "." / "_" / "~"
+_code_verifier_re = re.compile(r'[A-Za-z0-9\-._~]{43,128}\Z')
+
+# RFC 7636 Section 4.2: with "plain", the code_challenge has the same
+# syntax as the code_verifier; with "S256" it is the 43-character
+# base64url-encoded SHA-256 digest (always exactly 43 characters).
+_code_challenge_plain_re = _code_verifier_re
+_code_challenge_s256_re = re.compile(r'[A-Za-z0-9\-._~]{43}\Z')
+
+
+def is_valid_code_verifier(code_verifier):
+    """Check a code_verifier against the ABNF of `Section 4.1`_.
+
+    .. _`Section 4.1`: https://tools.ietf.org/html/rfc7636#section-4.1
+    """
+    return isinstance(code_verifier, str) and _code_verifier_re.match(code_verifier) is not None
+
+
+def is_valid_code_challenge(code_challenge, code_challenge_method):
+    """Check a code_challenge against the ABNF of `Section 4.2`_.
+
+    .. _`Section 4.2`: https://tools.ietf.org/html/rfc7636#section-4.2
+    """
+    if not isinstance(code_challenge, str):
+        return False
+    if code_challenge_method == 'S256':
+        return _code_challenge_s256_re.match(code_challenge) is not None
+    # "plain" has the same syntax as the code_verifier.
+    return _code_challenge_plain_re.match(code_challenge) is not None
 
 
 def code_challenge_method_s256(verifier, challenge):
@@ -48,7 +80,7 @@ def code_challenge_method_s256(verifier, challenge):
     expected = base64.urlsafe_b64encode(
         hashlib.sha256(verifier.encode()).digest()
     ).decode().rstrip('=')
-    return hmac.compare_digest(expected, challenge)
+    return hmac.compare_digest(expected.encode(), challenge.encode())
 
 
 def code_challenge_method_plain(verifier, challenge):
@@ -60,7 +92,7 @@ def code_challenge_method_plain(verifier, challenge):
 
     .. _`Section 4.3`: https://tools.ietf.org/html/rfc7636#section-4.3
     """
-    return hmac.compare_digest(verifier, challenge)
+    return hmac.compare_digest(verifier.encode(), challenge.encode())
 
 
 class AuthorizationCodeGrant(GrantTypeBase):
@@ -265,7 +297,11 @@ class AuthorizationCodeGrant(GrantTypeBase):
         # https://tools.ietf.org/html/rfc6749#appendix-B
         except errors.OAuth2Error as e:
             log.debug('Client error during validation of %r. %r.', request, e)
+            # Never redirect using an unsupported response mode.
+            self._validate_response_mode(request)
             request.redirect_uri = request.redirect_uri or self.error_uri
+            # Unlike the implicit grant, fall back to the query for response
+            # modes other than "query" and "fragment".
             redirect_uri = common.add_params_to_uri(
                 request.redirect_uri, e.twotuples,
                 fragment=request.response_mode == "fragment")
@@ -274,6 +310,8 @@ class AuthorizationCodeGrant(GrantTypeBase):
         grant = self.create_authorization_code(request)
         for modifier in self._code_modifiers:
             grant = modifier(grant, token_handler, request)
+        # Reject an unsupported response mode before anything is saved.
+        self._validate_response_mode(request)
         if 'access_token' in grant:
             self.request_validator.save_token(grant, request)
         log.debug('Saving grant %r for %r.', grant, request)
@@ -317,6 +355,7 @@ class AuthorizationCodeGrant(GrantTypeBase):
         headers.update(self._create_cors_headers(request))
         return headers, json.dumps(token), 200
 
+    @revalidate_response_mode
     def validate_authorization_request(self, request):
         """Check the authorization request for normal and fatal errors.
 
@@ -343,7 +382,7 @@ class AuthorizationCodeGrant(GrantTypeBase):
         # invalid redirection URI.
 
         # First check duplicate parameters
-        for param in ('client_id', 'response_type', 'redirect_uri', 'scope', 'state'):
+        for param in ('client_id', 'response_type', 'response_mode', 'redirect_uri', 'scope', 'state'):
             try:
                 duplicate_params = request.duplicate_params
             except ValueError:
@@ -367,6 +406,10 @@ class AuthorizationCodeGrant(GrantTypeBase):
         # OPTIONAL. As described in Section 3.1.2.
         # https://tools.ietf.org/html/rfc6749#section-3.1.2
         self._handle_redirects(request)
+
+        # The response mode determines how normal errors are returned, so it
+        # must be validated, and defaulted, before any of them are raised.
+        self._validate_response_mode(request)
 
         # Then check for normal errors.
 
@@ -406,7 +449,6 @@ class AuthorizationCodeGrant(GrantTypeBase):
             raise errors.MissingCodeChallengeError(request=request)
 
         if request.code_challenge is not None:
-            request_info["code_challenge"] = request.code_challenge
 
             # OPTIONAL, defaults to "plain" if not present in the request.
             if request.code_challenge_method is None:
@@ -414,6 +456,14 @@ class AuthorizationCodeGrant(GrantTypeBase):
 
             if request.code_challenge_method not in self._code_challenge_methods:
                 raise errors.UnsupportedCodeChallengeMethodError(request=request)
+
+            # RFC 7636 Section 4.2: check the code_challenge syntax
+            if not is_valid_code_challenge(request.code_challenge, request.code_challenge_method):
+                raise errors.InvalidRequestError(
+                    description='Invalid code_challenge parameter.', request=request)
+
+            request_info["code_challenge"] = request.code_challenge
+
             request_info["code_challenge_method"] = request.code_challenge_method
 
         # OPTIONAL. The scope of the access request as described by Section 3.3
@@ -474,6 +524,11 @@ class AuthorizationCodeGrant(GrantTypeBase):
             if request.code_verifier is None:
                 raise errors.MissingCodeVerifierError(request=request)
 
+            # RFC 7636 Section 4.1: check the code_verifier syntax
+            if not is_valid_code_verifier(request.code_verifier):
+                raise errors.InvalidGrantError(
+                    description='Invalid code_verifier parameter.', request=request)
+
             challenge_method = self.request_validator.get_code_challenge_method(request.code, request)
             if challenge_method is None:
                 raise errors.InvalidGrantError(request=request, description="Challenge method not found")
@@ -489,6 +544,13 @@ class AuthorizationCodeGrant(GrantTypeBase):
                                                 request.code_verifier):
                 log.debug('request provided a invalid code_verifier.')
                 raise errors.InvalidGrantError(request=request)
+        elif request.code_verifier is not None:
+            # RFC 9700 Section 4.8.2: a code_verifier MUST NOT be accepted
+            # when the authorization request had no code_challenge, as this
+            # indicates an authorization code injection / PKCE downgrade.
+            raise errors.InvalidGrantError(
+                request=request,
+                description='code_verifier provided but no code_challenge was associated with this authorization code.')
         elif self.request_validator.is_pkce_required(request.client_id, request) is True:
             if request.code_verifier is None:
                 raise errors.MissingCodeVerifierError(request=request)

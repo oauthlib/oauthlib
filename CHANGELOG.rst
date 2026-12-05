@@ -1,18 +1,82 @@
 Changelog
 =========
 
-3.4.0 (unreleased):
+Unreleased:
 ------------------
 OAuth2.0 Common:
 * #959: RFC 8707: expose repeated ``resource`` parameters as a list instead of collapsing to the last value.
 
 OAuth2.0 Provider:
-* **Breaking**: Removed JSONP support from token revocation endpoint. JSONP has been superseded by CORS for cross-origin requests. The ``enable_jsonp`` parameter has been removed from ``RevocationEndpoint`` and the ``callback`` parameter has been removed from ``prepare_token_revocation_request``.
-* Improved PKCE Nonce comparison
+* **Breaking**: #988: PKCE parameters are now validated against RFC 7636
+  syntax. ``code_verifier`` must be 43-128 unreserved ASCII characters
+  (``[A-Za-z0-9-._~]``) at the token endpoint (rejected with ``invalid_grant``)
+  and ``code_challenge`` must be 43-128 unreserved ASCII characters for
+  ``plain`` or exactly 43 for ``S256`` at the authorization endpoint (rejected
+  with ``invalid_request``). Previously, non-ASCII values raised an unhandled
+  ``TypeError``. A ``RequestValidator`` returning a non-string
+  ``code_challenge`` is a server implementation error and still raises.
+* #986: ``AuthorizationEndpoint`` now dispatches a ``response_type`` whose
+  space-delimited values are in a different order than the registered
+  spelling (e.g. ``id_token code``) to the same handler, and sets
+  ``request.response_type`` to the registered spelling, as the order of
+  values does not matter per RFC 6749 section 3.1.1. Values with empty or
+  repeated tokens, or an unregistered set of tokens, are handled as before.
+* #986: ``HybridGrant`` now requires ``nonce`` whenever both ``code`` and
+  ``id_token`` are requested, in any order, and ``GrantTypeBase.add_token``
+  issues an access token whenever ``token`` is requested, in any order. This
+  covers grants used without ``AuthorizationEndpoint``, which do not see the
+  registered spelling of ``response_type``.
+* **Breaking**: #983: Authorization requests with an unsupported
+  ``response_mode``, such as ``form_post``, now raise the fatal
+  ``UnsupportedResponseModeError`` (HTTP 400, no redirect) instead of
+  silently falling back to the grant's default response mode, which the
+  client may not be able to parse. This also applies to a ``response_mode``
+  set by custom validators or by code and token modifiers, and is checked
+  before any code or token is saved. A grant's own ``default_response_mode``
+  is always accepted. A duplicated ``response_mode`` now raises
+  ``InvalidRequestFatalError``.
+* **Breaking**: #814: The default ``response_mode`` is now applied during
+  authorization request validation, so errors from implicit and OIDC hybrid
+  grants are now returned in the URI fragment instead of the query,
+  including through ``OAuth2Error.in_uri()`` for errors raised during
+  validation. ``request.response_mode`` is set to the grant's default after
+  validation when omitted, and implicit grant errors use the query when the
+  ``response_mode`` is ``query``, requested or the grant's default, instead
+  of always using the fragment.
 
 Misc:
-* #930: Add devcontainer, Add Python3.14, Python3.14t, Remove Python3.8.
-* Add OAuthLib Maintainer agent for automated issue/PR triage and release management.
+* #794: Recommend Authorization Code + PKCE instead of Implicit Grant for public clients.
+* ``Request.__repr__`` sanitization now keeps the parameter name instead of
+  replacing it with a ``\x01`` control character (missing ``r`` prefix on the
+  ``re.sub`` replacement template).
+
+4.0.0 (2026-09-28):
+------------------
+OAuth2.0 Provider:
+* **Breaking**: #951: Removed JSONP support from token revocation endpoint.
+  JSONP has been superseded by CORS for cross-origin requests.
+  The ``enable_jsonp`` parameter has been removed from ``RevocationEndpoint``
+  and the ``callback`` parameter has been removed from
+  ``prepare_token_revocation_request``.
+* **Breaking**: #919, #920: Fixed ``DeviceCodeGrant.validate_token_request``
+  trying to authenticate public clients.
+  Client authentication validation has been reorganized and is now shared
+  across ``AuthorizationCodeGrant``, ``DeviceCodeGrant``, ``RefreshTokenGrant``
+  and ``ResourceOwnerPasswordCredentialsGrant``: the ``grant_type`` parameter
+  is validated before client authentication, so requests missing
+  ``grant_type`` now return ``400 invalid_request`` instead of
+  ``401 invalid_client``.
+* #963: Improved PKCE code comparison
+
+Misc:
+* #904: Stop installing ``examples`` into ``site-packages``.
+* #930: Add devcontainer, Add Python3.14, Python3.14t.
+* #931: Fix ruff checks about unused variables.
+* #932: Dropped EOL Python 3.8 from CI.
+* #934: Pre-commit hooks autoupdate.
+* #938: Fix typos discovered by typos.
+* Add OAuthLib Maintainer agent for automated issue/PR triage and release
+  management.
 
 3.3.1 (2025-06-19):
 ------------------

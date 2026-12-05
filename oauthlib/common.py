@@ -7,8 +7,12 @@ to all implementations of OAuth.
 """
 import collections
 import datetime
+import hashlib
+import hmac
 import logging
+import os
 import re
+import secrets
 import time
 import urllib.parse as urlparse
 from urllib.parse import (
@@ -29,7 +33,7 @@ UNICODE_ASCII_CHARACTER_SET = ('abcdefghijklmnopqrstuvwxyz'
 CLIENT_ID_CHARACTER_SET = (r' !"#$%&\'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMN'
                            'OPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{|}')
 
-SANITIZE_PATTERN = re.compile(r'([^&;]*(?:password|token)[^=]*=)[^&;]+', re.IGNORECASE)
+SANITIZE_KEY_PATTERN = re.compile(r'password|token', re.IGNORECASE)
 INVALID_HEX_PATTERN = re.compile(r'%[^0-9A-Fa-f]|%[0-9A-Fa-f][^0-9A-Fa-f]')
 
 always_safe = ('ABCDEFGHIJKLMNOPQRSTUVWXYZ'
@@ -37,6 +41,60 @@ always_safe = ('ABCDEFGHIJKLMNOPQRSTUVWXYZ'
                '0123456789_.-')
 
 log = logging.getLogger('oauthlib')
+
+LOG_SAFE_PREFIX_LENGTH = 4
+LOG_SAFE_HASH_LENGTH = 12
+
+LOG_SAFE_KEY = os.environ.get('OAUTHLIB_LOG_SAFE_KEY') or secrets.token_bytes(32)
+
+
+def set_log_safe_key(key):
+    """Set the key used by log_safe to fingerprint secrets in log output.
+
+    Set a stable key to make log_safe fingerprints reproducible across
+    processes and restarts, so log lines can be correlated against known
+    values. By default a random per-process key is used, which prevents
+    offline brute-force of low-entropy values from log output but only
+    allows correlation within a single process run.
+
+    Passing None resets the key to a fresh random per-process key.
+    """
+    global LOG_SAFE_KEY  # noqa: PLW0603
+    LOG_SAFE_KEY = key if key is not None else secrets.token_bytes(32)
+
+
+def _get_log_safe_key():
+    """Return the current log_safe key, encoded to bytes for hmac.new()."""
+    key = LOG_SAFE_KEY
+    if isinstance(key, str):
+        key = key.encode('utf-8')
+    return key
+
+
+def log_safe(value):
+    """Return a non-reversible representation of a secret suitable for logging.
+
+    The returned string contains a short prefix (for correlation with other
+    log lines or known values) plus a truncated HMAC-SHA256 of the value
+    (for exact matching of the same secret across log lines), never exposing
+    enough of the secret to be replayed. The HMAC is keyed with LOG_SAFE_KEY:
+    with a stable key the fingerprints are reproducible, with the default
+    random per-process key they are not computable outside the process.
+
+    Mappings are returned as a new dict with every value passed through
+    ``log_safe``, so structured details (e.g. token field names) remain
+    visible while their values are sanitized.
+    """
+    if isinstance(value, dict):
+        return {k: log_safe(v) for k, v in value.items()}
+    if isinstance(value, (list, tuple)):
+        return [log_safe(v) for v in value]
+    if value is None:
+        return None
+    value = str(value)
+    digest = hmac.new(_get_log_safe_key(), value.encode('utf-8'), hashlib.sha256).hexdigest()[:LOG_SAFE_HASH_LENGTH]
+    prefix = value[:LOG_SAFE_PREFIX_LENGTH] if len(value) > LOG_SAFE_PREFIX_LENGTH else value
+    return '%s..%s' % (prefix, digest)
 
 
 # 'safe' must be bytes (Python 2.6 requires bytes, other versions allow either)
@@ -164,13 +222,20 @@ def generate_nonce():
     Per `section 3.3`_ of the OAuth 1 RFC 5849 spec.
     Per `section 3.2.1`_ of the MAC Access Authentication spec.
 
-    A random 64-bit number is appended to the epoch timestamp for both
-    randomness and to decrease the likelihood of collisions.
+    RFC 5849 section 3.3 requires the nonce to be unique "across all requests
+    with the same timestamp, client credentials, and token combinations". The
+    ``oauth_timestamp`` parameter is sent separately, so embedding the epoch
+    time in the nonce does nothing to distinguish requests that share a
+    timestamp: within a given second the collision resistance comes entirely
+    from the random component. This uses 96 bits drawn from the system CSPRNG
+    (up from the previous 64 bits appended to the timestamp), which keeps the
+    birthday-bound collision probability negligible while the decimal encoding
+    stays within the default nonce length limits.
 
     .. _`section 3.2.1`: https://tools.ietf.org/html/draft-ietf-oauth-v2-http-mac-01#section-3.2.1
     .. _`section 3.3`: https://tools.ietf.org/html/rfc5849#section-3.3
     """
-    return str(str(randbits(64)) + generate_timestamp())
+    return str(randbits(96))
 
 
 def generate_timestamp():
@@ -255,16 +320,56 @@ def safe_string_equals(a, b):
     Used in order to avoid timing attacks on sensitive information such
     as secret keys during request verification (`rootLabs`_).
 
+    Both operands are digested with SHA-256 before being compared with
+    :func:`hmac.compare_digest`. Comparing fixed-length digests removes
+    any dependency of the comparison's timing (and control flow) on the
+    length or content of either operand, so callers do not leak the
+    length of server-side secrets such as OAuth1 PLAINTEXT signatures.
+
     .. _`rootLabs`: http://rdist.root.org/2010/01/07/timing-independent-array-comparison/
 
     """
-    if len(a) != len(b):
-        return False
+    if isinstance(a, str):
+        a = a.encode('utf-8')
+    if isinstance(b, str):
+        b = b.encode('utf-8')
+    a_digest = hashlib.sha256(a).digest()
+    b_digest = hashlib.sha256(b).digest()
+    return hmac.compare_digest(a_digest, b_digest)
 
-    result = 0
-    for x, y in zip(a, b):
-        result |= ord(x) ^ ord(y)
-    return result == 0
+
+def check_http_header_value(name, value):
+    """Validate that a value is safe to embed in an HTTP header field value.
+
+    Prevents header injection by rejecting characters that allow the value
+    to break out of its header field, per RFC 9110 section 5.5:
+
+    - CR and LF characters, which enable header splitting/injection;
+    - other control characters (CTLs, including NUL), which may corrupt
+      or terminate parsing of the header by downstream intermediaries;
+    - double quotes, which allow a quoted-string parameter in a header
+      value (such as the MAC Authorization header) to break out and
+      inject arbitrary parameters;
+    - non-ASCII characters, which are mangled inconsistently by proxies
+      and gateways and may be re-interpreted as control characters.
+
+    :param name: Name of the parameter, used in error messages.
+    :param value: Candidate header value. ``None`` is allowed and ignored.
+    :raises ValueError: if the value contains unsafe characters.
+    """
+    if value is None:
+        return
+    if not isinstance(value, str):
+        raise ValueError('%s must be a string' % name)
+    for char in value:
+        if char in '\r\n':
+            raise ValueError('%s must not contain CR or LF characters' % name)
+        if ord(char) < 0x20 or ord(char) == 0x7f:
+            raise ValueError('%s must not contain control characters' % name)
+        if char == '"':
+            raise ValueError('%s must not contain double quotes' % name)
+        if ord(char) > 0x7e:
+            raise ValueError('%s must contain ASCII characters only' % name)
 
 
 def to_unicode(data, encoding='UTF-8'):
@@ -290,6 +395,21 @@ def to_unicode(data, encoding='UTF-8'):
             return {to_unicode(k, encoding): to_unicode(v, encoding) for k, v in data}
 
     return data
+
+
+def _sanitize_body(body):
+    """Redact values of parameters whose name mentions password or token.
+
+    Linear-time replacement for the former SANITIZE_PATTERN regex, whose
+    backtracking made ``repr(Request)`` pathological on adversarial bodies
+    when debug mode is enabled.
+    """
+    parts = re.split(r'([&;])', body)
+    for i in range(0, len(parts), 2):
+        name, sep, value = parts[i].partition('=')
+        if sep and value and SANITIZE_KEY_PATTERN.search(name):
+            parts[i] = name + '=<SANITIZED>'
+    return ''.join(parts)
 
 
 class CaseInsensitiveDict(dict):
@@ -366,6 +486,7 @@ class Request:
             "code_challenge": None,
             "code_challenge_method": None,
             "code_verifier": None,
+            "device_code": None,
             "extra_credentials": None,
             "grant_type": None,
             "redirect_uri": None,
@@ -420,7 +541,7 @@ class Request:
         body = self.body
         headers = self.headers.copy()
         if body:
-            body = SANITIZE_PATTERN.sub('\1<SANITIZED>', str(body))
+            body = _sanitize_body(str(body))
         if 'Authorization' in headers:
             headers['Authorization'] = '<SANITIZED>'
         return '<oauthlib.Request url="{}", http_method="{}", headers="{}", body="{}">'.format(
