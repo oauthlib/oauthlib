@@ -4,7 +4,10 @@ Changelog
 Unreleased:
 ------------------
 OAuth2.0 Common:
-* #959: RFC 8707: expose repeated ``resource`` parameters as a list instead of collapsing to the last value.
+* **Breaking**: #959: RFC 8707: ``request.resource`` is now a list of all the
+  ``resource`` parameters supplied, in query-then-body order, instead of a
+  string holding only the last value. A single value is exposed as a
+  one-element list, and it remains ``None`` when the parameter is absent.
 
 OAuth2.0 Provider:
 * **Breaking**: #988: PKCE parameters are now validated against RFC 7636
