@@ -146,6 +146,12 @@ class ResourceOwnerPasswordCredentialsGrantTest(TestCase):
         self.assertRaises(errors.InvalidGrantError, self.auth.validate_token_request,
                           self.request)
 
+    def test_unauthorized_grant_type_skips_user_validation(self):
+        self.mock_validator.validate_grant_type.return_value = False
+        self.assertRaises(errors.UnauthorizedClientError,
+                          self.auth.validate_token_request, self.request)
+        self.assertFalse(self.mock_validator.validate_user.called)
+
     def test_client_id_missing(self):
         del self.request.client.client_id
         self.assertRaises(NotImplementedError, self.auth.validate_token_request,
