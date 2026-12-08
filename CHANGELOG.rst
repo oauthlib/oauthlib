@@ -4,6 +4,10 @@ Changelog
 Unreleased:
 ------------------
 OAuth2.0 Provider:
+* #1022: ``DeviceCodeGrant`` now keeps an explicitly empty scope list
+  restored by ``validate_device_code`` instead of falling back to the
+  client's default scopes, so a device flow where the user approved no
+  scopes issues a token with no scopes.
 * **Breaking**: #988: PKCE parameters are now validated against RFC 7636
   syntax. ``code_verifier`` must be 43-128 unreserved ASCII characters
   (``[A-Za-z0-9-._~]``) at the token endpoint (rejected with ``invalid_grant``)

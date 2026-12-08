@@ -104,6 +104,27 @@ class DeviceCodeGrant(GrantTypeBase):
         # of [RFC6749]. https://www.rfc-editor.org/rfc/rfc8628#section-3.1
         self.validate_scopes(request)
 
+    def validate_scopes(self, request: common.Request) -> None:
+        """Validate scopes, keeping an explicitly set empty list.
+
+        The device code token request carries no scope: ``validate_device_code``
+        restores the scopes approved during the device authorization. An
+        explicitly restored empty list means the user approved no scopes, so
+        it is validated as-is instead of falling back to the client's default
+        scopes. The shared ``GrantTypeBase.validate_scopes`` treats any falsy
+        list as missing, which would silently issue a token with scopes the
+        user never approved. ``None`` still means "not set" and keeps the
+        shared fallback behavior.
+        """
+        if isinstance(request.scopes, (list, tuple)):
+            log.debug('Validating access to scopes %r for client %r (%r).',
+                      request.scopes, request.client_id, request.client)
+            if not self.request_validator.validate_scopes(request.client_id,
+                                                          request.scopes, request.client, request):
+                raise rfc6749_errors.InvalidScopeError(request=request)
+            return
+        super().validate_scopes(request)
+
     def validate_token_request(self, request: common.Request) -> None:
         """
         Performs the necessary check against the request to ensure

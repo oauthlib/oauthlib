@@ -338,6 +338,43 @@ def test_device_code_authorized_without_scopes_fails_loudly():
     validator.save_token.assert_not_called()
 
 
+def test_device_code_authorized_with_empty_scopes_keeps_empty_scopes():
+    """An explicitly empty restored scope list must not fall back to defaults.
+
+    When the user approved no scopes during the device authorization, the
+    validator restores request.scopes as an empty list. That must stay
+    empty: falling back to get_default_scopes would issue a token with
+    scopes the user never approved (issue #1022).
+    """
+    validator = mock.MagicMock()
+    request: common.Request = create_request()
+    # The device token request has no scope of its own, and the stored
+    # authorization approved no scopes.
+    request.scope = None
+    request.scopes = None
+
+    def authorize(client_id, code, req):
+        req.scopes = []
+        return DeviceCodeGrant.DEVICE_CODE_AUTHORIZED
+
+    validator.validate_device_code.side_effect = authorize
+
+    auth = DeviceCodeGrant(validator)
+    bearer = BearerToken(validator)
+
+    _headers, body, status_code = auth.create_token_response(request, bearer)
+    token = json.loads(body)
+
+    assert status_code == 200
+    assert token["scope"] == ""
+
+    validator.get_default_scopes.assert_not_called()
+    validator.validate_scopes.assert_called_once_with(
+        "abcdef", [], request.client, request
+    )
+    validator.save_token.assert_called_once()
+
+
 def test_validate_device_code_is_required_on_real_validator():
     """The hook lives on the rfc8628 RequestValidator and must be implemented.
 
