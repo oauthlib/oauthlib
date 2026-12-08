@@ -40,6 +40,13 @@ OAuth2.0 Provider:
   validation when omitted, and implicit grant errors use the query when the
   ``response_mode`` is ``query``, requested or the grant's default, instead
   of always using the fragment.
+* ``ResourceOwnerPasswordCredentialsGrant`` now calls ``validate_grant_type``
+  before ``validate_user``, so a client that is not authorized for the
+  password grant is rejected with ``unauthorized_client`` without the
+  resource owner credentials being checked. Previously the password was
+  validated first, and the two outcomes were distinguishable
+  (``invalid_grant`` for a wrong password, ``unauthorized_client`` for a
+  correct one).
 
 Misc:
 * #794: Recommend Authorization Code + PKCE instead of Implicit Grant for public clients.
