@@ -36,7 +36,9 @@ class RequestValidator(OAuth2RequestValidator):
         - ``DEVICE_CODE_AUTHORIZED``: the end user approved the request.
           The implementation should also set ``request.user`` and
           ``request.scopes`` from the scopes approved during the device
-          authorization, so they end up on the issued token. Any scope
+          authorization, so they end up on the issued token. An empty list
+          means the user approved no scopes and is kept as-is; it does not
+          fall back to the client's default scopes. Any scope
           parameter sent by the client on the token request is ignored, so
           failing to set ``request.scopes`` here results in a
           ``server_error`` rather than issuing the client's requested
