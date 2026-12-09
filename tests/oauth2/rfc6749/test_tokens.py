@@ -2,7 +2,7 @@ from unittest import mock
 
 from oauthlib.common import Request
 from oauthlib.oauth2.rfc6749.tokens import (
-    BearerToken, prepare_bearer_body, prepare_bearer_headers,
+    BearerToken, OAuth2Token, prepare_bearer_body, prepare_bearer_headers,
     prepare_bearer_uri, prepare_mac_header,
 )
 
@@ -219,3 +219,31 @@ class TokenTest(TestCase):
                 self.assertEqual(result, 9)
             else:
                 self.assertEqual(result, 0)
+
+
+class OAuth2TokenTest(TestCase):
+
+    def test_scope_properties_without_any_scope(self):
+        # Neither the response nor the request carried a scope.
+        token = OAuth2Token({'access_token': 'foo'})
+        self.assertIsNone(token.scope)
+        self.assertIsNone(token.old_scope)
+        self.assertFalse(token.scope_changed)
+        self.assertEqual(token.scopes, [])
+        self.assertEqual(token.old_scopes, [])
+        self.assertEqual(token.missing_scopes, [])
+        self.assertEqual(token.additional_scopes, [])
+
+    def test_scope_properties_without_requested_scope(self):
+        token = OAuth2Token({'access_token': 'foo', 'scope': 'a b'})
+        self.assertCountEqual(token.scopes, ['a', 'b'])
+        self.assertCountEqual(token.old_scopes, ['a', 'b'])
+        self.assertEqual(token.missing_scopes, [])
+        self.assertEqual(token.additional_scopes, [])
+
+    def test_scope_properties_with_changed_scope(self):
+        token = OAuth2Token({'access_token': 'foo', 'scope': 'a c'},
+                            old_scope='a b')
+        self.assertTrue(token.scope_changed)
+        self.assertEqual(token.missing_scopes, ['b'])
+        self.assertEqual(token.additional_scopes, ['c'])
