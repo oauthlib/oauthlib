@@ -46,6 +46,9 @@ Misc:
 * ``Request.__repr__`` sanitization now keeps the parameter name instead of
   replacing it with a ``\x01`` control character (missing ``r`` prefix on the
   ``re.sub`` replacement template).
+* #1027: ``urldecode`` now rejects a truncated percent-escape at the end of
+  the string (e.g. ``foo=%`` or ``foo=%A``) with ``ValueError``, like it
+  already did for ``%zz``.
 
 4.0.0 (2026-09-28):
 ------------------
