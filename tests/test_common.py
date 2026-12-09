@@ -48,6 +48,12 @@ class EncodingTest(TestCase):
         self.assertRaises(ValueError, urldecode, '%RA')
         self.assertRaises(ValueError, urldecode, '%AR')
         self.assertRaises(ValueError, urldecode, '%RR')
+        # Truncated percent-escapes at the end of the string.
+        self.assertRaises(ValueError, urldecode, '%')
+        self.assertRaises(ValueError, urldecode, '%A')
+        self.assertRaises(ValueError, urldecode, 'foo=%')
+        self.assertRaises(ValueError, urldecode, 'foo=%A')
+        self.assertRaises(ValueError, urldecode, 'foo=bar%2')
 
 
 class ParameterTest(TestCase):
