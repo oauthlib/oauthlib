@@ -45,7 +45,7 @@ class OAuth2Token(dict):
 
     @property
     def old_scopes(self):
-        return list(self._old_scope)
+        return list(self._old_scope or ())
 
     @property
     def scope(self):
@@ -53,15 +53,15 @@ class OAuth2Token(dict):
 
     @property
     def scopes(self):
-        return list(self._new_scope)
+        return list(self._new_scope or ())
 
     @property
     def missing_scopes(self):
-        return list(self._old_scope - self._new_scope)
+        return list((self._old_scope or set()) - (self._new_scope or set()))
 
     @property
     def additional_scopes(self):
-        return list(self._new_scope - self._old_scope)
+        return list((self._new_scope or set()) - (self._old_scope or set()))
 
 
 def prepare_mac_header(token, uri, key, http_method,

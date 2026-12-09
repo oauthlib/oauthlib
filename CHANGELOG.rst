@@ -41,6 +41,11 @@ OAuth2.0 Provider:
   ``response_mode`` is ``query``, requested or the grant's default, instead
   of always using the fragment.
 
+OAuth2.0 Client:
+* #1026: ``OAuth2Token.scopes``, ``old_scopes``, ``missing_scopes`` and
+  ``additional_scopes`` return an empty list instead of raising ``TypeError``
+  when neither the request nor the token response carried a scope.
+
 Misc:
 * #794: Recommend Authorization Code + PKCE instead of Implicit Grant for public clients.
 * ``Request.__repr__`` sanitization now keeps the parameter name instead of
