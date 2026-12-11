@@ -278,6 +278,11 @@ class ParameterTests(TestCase):
         del os.environ['OAUTHLIB_RELAX_TOKEN_SCOPE']
 
 
+    def test_non_object_json_token_response(self):
+        for body in ('"Internal server error"', 'null', '[]', '123', 'true'):
+            with self.subTest(body=body), self.assertRaises(MissingTokenError):
+                parse_token_response(body)
+
     def test_json_token_notype(self):
         """Verify strict token type parsing only when configured. """
         self.assertEqual(parse_token_response(self.json_notype), self.json_notype_dict)

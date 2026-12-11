@@ -426,6 +426,9 @@ def parse_token_response(body, scope=None):
 
         params = dict(urlparse.parse_qsl(body))
 
+    if not isinstance(params, dict):
+        raise MissingTokenError(description="Missing access token parameter.")
+
     if 'scope' in params:
         params['scope'] = scope_to_list(params['scope'])
 
