@@ -41,6 +41,18 @@ OAuth2.0 Provider:
   ``response_mode`` is ``query``, requested or the grant's default, instead
   of always using the fragment.
 
+OAuth2.0 Client:
+* ``prepare_bearer_headers`` and ``prepare_mac_header`` now reject an access
+  token that cannot be embedded verbatim in the ``Authorization`` header
+  value (CR/LF, other control characters, double quotes, non-ASCII), as
+  ``prepare_mac_header`` already did for ``nonce`` and ``ext``.
+
+OAuth1.0 Client:
+* ``prepare_headers`` now rejects a ``realm`` that cannot be embedded verbatim
+  in the ``Authorization`` header value. The realm is deliberately not
+  escaped, so one containing a double quote or CR/LF could inject additional
+  ``oauth_*`` parameters or header fields.
+
 Misc:
 * #794: Recommend Authorization Code + PKCE instead of Implicit Grant for public clients.
 * ``Request.__repr__`` sanitization now keeps the parameter name instead of

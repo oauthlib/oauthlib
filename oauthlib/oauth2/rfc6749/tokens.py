@@ -107,6 +107,7 @@ def prepare_mac_header(token, uri, key, http_method,
     http_method = http_method.upper()
     host, port = utils.host_from_uri(uri)
 
+    common.check_http_header_value('token', token)
     common.check_http_header_value('nonce', nonce)
     common.check_http_header_value('ext', ext)
 
@@ -198,6 +199,7 @@ def prepare_bearer_headers(token, headers=None):
     :param token:
     :param headers:
     """
+    common.check_http_header_value('token', token)
     headers = headers or {}
     headers['Authorization'] = 'Bearer %s' % token
     return headers
