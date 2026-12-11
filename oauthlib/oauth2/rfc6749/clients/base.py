@@ -212,7 +212,7 @@ class Client:
         if not (self.access_token or self.token.get('access_token')):
             raise ValueError("Missing access token.")
 
-        if self._expires_at and self._expires_at < time.time():
+        if self._expires_at is not None and self._expires_at <= time.time():
             raise TokenExpiredError()
 
         return case_insensitive_token_types[self.token_type.lower()](uri, http_method, body,
@@ -566,11 +566,11 @@ class Client:
             self.token_type = response.get('token_type')
 
         vin, vat, v_at = parse_expires(response)
-        if vin:
+        if vin is not None:
             self.expires_in = vin
-        if vat:
+        if vat not in (None, ''):
             self.expires_at = vat
-        if v_at:
+        if v_at is not None:
             self._expires_at = v_at
 
         if 'mac_key' in response:

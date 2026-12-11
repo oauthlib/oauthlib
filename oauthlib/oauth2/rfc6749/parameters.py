@@ -7,6 +7,7 @@ This module contains methods related to `Section 4`_ of the OAuth 2 RFC.
 .. _`Section 4`: https://tools.ietf.org/html/rfc6749#section-4
 """
 import json
+import math
 import os
 import time
 import urllib.parse as urlparse
@@ -339,11 +340,11 @@ def parse_implicit_response(uri, state=None, scope=None):
         params['scope'] = scope_to_list(params['scope'])
 
     vin, vat, _v_at = parse_expires(params)
-    if vin:
+    if vin is not None:
         params['expires_in'] = vin
     elif 'expires_in' in params:
         params.pop('expires_in')
-    if vat:
+    if vat not in (None, ''):
         params['expires_at'] = vat
     elif 'expires_at' in params:
         params.pop('expires_at')
@@ -430,11 +431,11 @@ def parse_token_response(body, scope=None):
         params['scope'] = scope_to_list(params['scope'])
 
     vin, vat, _v_at = parse_expires(params)
-    if vin:
+    if vin is not None:
         params['expires_in'] = vin
     elif 'expires_in' in params:
         params.pop('expires_in')
-    if vat:
+    if vat not in (None, ''):
         params['expires_at'] = vat
     elif 'expires_at' in params:
         params.pop('expires_at')
@@ -521,7 +522,8 @@ def parse_expires(params):
                 except ValueError:
                     # no change from str
                     expires_at = params.get('expires_at')
-    if _expires_at is None and expires_in:
-        expires_at = round(time.time()) + expires_in
+    if _expires_at is None and expires_in is not None:
+        now = time.time()
+        expires_at = math.floor(now) if expires_in == 0 else round(now) + expires_in
         _expires_at = expires_at
     return expires_in, expires_at, _expires_at
