@@ -246,6 +246,16 @@ class SigningTest(TestCase):
                 headers={'Content-Type': 'application/x-www-form-urlencoded'})
         self.assertEqual(h['Content-Type'], 'application/x-www-form-urlencoded')
 
+    def test_sign_binary_body(self):
+        client = Client('client_key', decoding='utf-8')
+        body = b'\xff'
+        _, headers, signed_body = client.sign(
+            'https://example.com/upload', http_method='POST', body=body,
+            headers={'Content-Type': 'application/octet-stream'},
+        )
+        self.assertEqual(signed_body, body)
+        self.assertIn(b'oauth_body_hash=', headers[b'Authorization'])
+
     def test_sign_get_with_body(self):
         client = Client('client_key')
         for method in ('GET', 'HEAD'):

@@ -168,6 +168,14 @@ class RequestTest(TestCase):
         r = Request(URI)
         self.assertIsNone(r.decoded_body)
 
+    def test_binary_body(self):
+        body = b'access_token=ignored&data=\xff'
+        r = Request(f'{URI}?state=example', body=body)
+        self.assertEqual(r.body, body)
+        self.assertIsNone(r.decoded_body)
+        self.assertIsNone(r.access_token)
+        self.assertEqual(r.state, 'example')
+
     def test_empty_list_body(self):
         r = Request(URI, body=[])
         self.assertEqual(r.decoded_body, [])

@@ -472,8 +472,13 @@ class Request:
         self.uri = encode(uri)
         self.http_method = encode(http_method)
         self.headers = CaseInsensitiveDict(encode(headers or {}))
-        self.body = encode(body)
-        self.decoded_body = extract_params(self.body)
+        try:
+            self.body = encode(body)
+        except UnicodeDecodeError:
+            if not isinstance(body, bytes):
+                raise
+            self.body = body
+        self.decoded_body = None if isinstance(self.body, bytes) else extract_params(self.body)
         self.oauth_params = []
         self.validator_log = {}
 
