@@ -221,7 +221,8 @@ class Client:
         content_type = request.headers.get('Content-Type', None)
         content_type_eligible = content_type and content_type.find('application/x-www-form-urlencoded') < 0
         if request.body is not None and content_type_eligible:
-            params.append(('oauth_body_hash', base64.b64encode(hashlib.sha1(request.body.encode('utf-8')).digest()).decode('utf-8')))  # noqa: S324
+            body = request.body if isinstance(request.body, bytes) else request.body.encode('utf-8')
+            params.append(('oauth_body_hash', base64.b64encode(hashlib.sha1(body).digest()).decode('utf-8')))  # noqa: S324
 
         return params
 
@@ -359,7 +360,8 @@ class Client:
         if self.decoding:
             log.debug('Encoding URI, headers and body to %s.', self.decoding)
             uri = uri.encode(self.decoding)
-            body = body.encode(self.decoding) if body else body
+            if body and not isinstance(body, bytes):
+                body = body.encode(self.decoding)
             new_headers = {}
             for k, v in headers.items():
                 new_headers[k.encode(self.decoding)] = v.encode(self.decoding)

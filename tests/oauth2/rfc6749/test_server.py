@@ -389,3 +389,27 @@ class ResourceEndpointTest(TestCase):
         valid, request = self.endpoint.verify_request(uri)
         self.assertFalse(valid)
         self.assertEqual(request.token_type, 'Bearer')
+
+    def test_verify_request_with_binary_multipart_body(self):
+        body = (
+            b'--example\r\n'
+            b'Content-Disposition: form-data; name="file"; filename="image.bin"\r\n'
+            b'Content-Type: application/octet-stream\r\n'
+            b'\r\n\xff\r\n--example--\r\n'
+        )
+        headers = {
+            'Authorization': 'Bearer example-token',
+            'Content-Type': 'multipart/form-data; boundary=example',
+        }
+        self.mock_validator.validate_bearer_token.return_value = True
+
+        valid, request = self.endpoint.verify_request(
+            'https://example.com/upload', http_method='POST', body=body, headers=headers,
+        )
+
+        self.assertTrue(valid)
+        self.assertEqual(request.body, body)
+        self.assertIsNone(request.decoded_body)
+        self.mock_validator.validate_bearer_token.assert_called_once_with(
+            'example-token', None, request,
+        )
