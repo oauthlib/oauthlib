@@ -369,3 +369,22 @@ class ClientTest(TestCase):
 
         self.assertEqual(response['expires_at'], expected_expires_at)
         self.assertEqual(client._expires_at, expected_expires_at)
+
+    @patch('time.time')
+    def test_zero_lifetime_token_expires_immediately(self, clock):
+        bodies = (
+            '{"access_token":"token","token_type":"Bearer","expires_in":0}',
+            'access_token=token&token_type=Bearer&expires_in=0',
+        )
+        for body in bodies:
+            for now, expires_at in ((1000.75, 1000), (0, 0)):
+                with self.subTest(body=body, now=now):
+                    clock.return_value = now
+                    client = Client(self.client_id)
+                    response = client.parse_request_body_response(body)
+
+                    self.assertEqual(response['expires_in'], 0)
+                    self.assertEqual(response['expires_at'], expires_at)
+                    self.assertEqual(client.expires_in, 0)
+                    self.assertEqual(client.expires_at, expires_at)
+                    self.assertRaises(TokenExpiredError, client.add_token, self.uri)

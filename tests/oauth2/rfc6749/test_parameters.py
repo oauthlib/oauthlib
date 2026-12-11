@@ -248,6 +248,19 @@ class ParameterTests(TestCase):
     def test_custom_json_error(self):
         self.assertRaises(CustomOAuth2Error, parse_token_response, self.json_custom_error)
 
+    def test_implicit_token_response_with_zero_lifetime(self):
+        uri = 'https://example.com/callback#access_token=token&token_type=Bearer&expires_in=0'
+        token = parse_implicit_response(uri)
+        self.assertEqual(token['expires_in'], 0)
+        self.assertEqual(token['expires_at'], 1000)
+
+    def test_token_response_with_empty_lifetime(self):
+        form_body = 'access_token=token&token_type=Bearer&expires_in='
+        self.assertNotIn('expires_in', parse_token_response(form_body))
+        json_body = '{"access_token":"token","token_type":"Bearer","expires_in":""}'
+        self.assertRaisesRegex(ValueError, 'expires_in must be an int',
+                               parse_token_response, json_body)
+
     def test_json_token_response(self):
         """Verify correct parameter parsing and validation for token responses. """
         self.assertEqual(parse_token_response(self.json_response), self.json_dict)
