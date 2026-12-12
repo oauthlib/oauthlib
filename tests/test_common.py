@@ -43,7 +43,13 @@ class EncodingTest(TestCase):
         self.assertCountEqual(urldecode('foo=bar?baz'), [('foo', 'bar?baz')])
         self.assertCountEqual(urldecode('foo=bar\'s'), [('foo', 'bar\'s')])
         self.assertCountEqual(urldecode('foo=$'), [('foo', '$')])
+        # A URI value such as redirect_uri may contain the reserved
+        # characters of the URI itself, including an IP-literal host.
+        self.assertCountEqual(
+            urldecode('redirect_uri=http://[::1]:8000/callback'),
+            [('redirect_uri', 'http://[::1]:8000/callback')])
         self.assertRaises(ValueError, urldecode, 'foo bar')
+        self.assertRaises(ValueError, urldecode, 'foo=bar#baz')
         self.assertRaises(ValueError, urldecode, '%R')
         self.assertRaises(ValueError, urldecode, '%RA')
         self.assertRaises(ValueError, urldecode, '%AR')
