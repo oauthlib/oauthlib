@@ -151,7 +151,13 @@ def decode_params_utf8(params):
     return decoded
 
 
-urlencoded = set(always_safe) | set('=&;:%+~,*@!()/?\'$')
+# Characters that may appear unencoded in a query string or form body.
+# This includes the RFC 3986 reserved characters that can occur inside a
+# URI value such as ``redirect_uri`` (for example the ``:`` and ``/`` of
+# ``https://`` and the ``[``/``]`` around an IP-literal host such as
+# ``http://[::1]/callback``), but not ``#``, which starts a fragment and
+# must be percent-encoded when it is part of a value.
+urlencoded = set(always_safe) | set('=&;:%+~,*@!()/?\'$[]')
 
 
 def urldecode(query):
