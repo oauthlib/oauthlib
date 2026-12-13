@@ -4,6 +4,12 @@ Changelog
 Unreleased:
 ------------------
 OAuth2.0 Provider:
+* Duplicated parameters are now rejected with ``invalid_request`` in the
+  remaining grant and endpoint validations: ``code``/``code_verifier``
+  (authorization code), ``client_id`` (client credentials, password and
+  device code), ``device_code`` (device code), and
+  ``token``/``token_type_hint``/``client_id`` (introspection and
+  revocation), per RFC 6749 section 3.2.
 * **Breaking**: #988: PKCE parameters are now validated against RFC 7636
   syntax. ``code_verifier`` must be 43-128 unreserved ASCII characters
   (``[A-Za-z0-9-._~]``) at the token endpoint (rejected with ``invalid_grant``)

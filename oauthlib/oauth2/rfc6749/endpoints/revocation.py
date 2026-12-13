@@ -118,6 +118,7 @@ class RevocationEndpoint(BaseEndpoint):
             request,
             allowed_type='application/x-www-form-urlencoded',
         )
+        self._raise_on_duplicate_params(request, ('token', 'token_type_hint', 'client_id'))
         self._raise_on_missing_token(request)
         self._raise_on_invalid_client(request)
         self._raise_on_unsupported_token(request)
