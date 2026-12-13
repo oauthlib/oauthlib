@@ -499,7 +499,7 @@ class AuthorizationCodeGrant(GrantTypeBase):
             raise errors.InvalidRequestError(
                 description='Missing code parameter.', request=request)
 
-        for param in ('client_id', 'grant_type', 'redirect_uri'):
+        for param in ('client_id', 'grant_type', 'redirect_uri', 'code', 'code_verifier'):
             if param in request.duplicate_params:
                 raise errors.InvalidRequestError(description='Duplicate %s parameter.' % param,
                                                  request=request)

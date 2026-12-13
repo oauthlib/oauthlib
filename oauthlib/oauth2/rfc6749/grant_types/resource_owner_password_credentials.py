@@ -159,7 +159,7 @@ class ResourceOwnerPasswordCredentialsGrant(GrantTypeBase):
                 raise errors.InvalidRequestError(
                     'Request is missing %s parameter.' % param, request=request)
 
-        for param in ('grant_type', 'username', 'password', 'scope'):
+        for param in ('client_id', 'grant_type', 'username', 'password', 'scope'):
             if param in request.duplicate_params:
                 raise errors.InvalidRequestError(description='Duplicate %s parameter.' % param, request=request)
 

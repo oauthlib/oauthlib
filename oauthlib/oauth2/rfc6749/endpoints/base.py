@@ -50,6 +50,12 @@ class BaseEndpoint:
     def catch_errors(self, catch_errors):
         self._catch_errors = catch_errors
 
+    def _raise_on_duplicate_params(self, request, params):
+        for param in params:
+            if param in request.duplicate_params:
+                raise InvalidRequestError(request=request,
+                                          description='Duplicate %s parameter.' % param)
+
     def _raise_on_missing_token(self, request):
         """Raise error on missing token."""
         if not request.token:

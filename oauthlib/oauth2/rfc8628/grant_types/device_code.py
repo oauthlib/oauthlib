@@ -120,7 +120,7 @@ class DeviceCodeGrant(GrantTypeBase):
         if request.grant_type != "urn:ietf:params:oauth:grant-type:device_code":
             raise rfc6749_errors.UnsupportedGrantTypeError(request=request)
 
-        for param in ("grant_type", "scope"):
+        for param in ("client_id", "grant_type", "scope", "device_code"):
             if param in request.duplicate_params:
                 raise rfc6749_errors.InvalidRequestError(
                     description=f"Duplicate {param} parameter.", request=request
