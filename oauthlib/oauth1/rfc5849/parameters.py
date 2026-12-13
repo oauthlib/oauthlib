@@ -8,7 +8,7 @@ This module contains methods related to `section 3.5`_ of the OAuth 1.0a spec.
 """
 from urllib.parse import urlparse, urlunparse
 
-from oauthlib.common import extract_params, urlencode
+from oauthlib.common import check_http_header_value, extract_params, urlencode
 
 from . import utils
 
@@ -71,6 +71,7 @@ def prepare_headers(oauth_params, headers=None, realm=None):
     #
     # .. _`RFC2617 section 1.2`: https://tools.ietf.org/html/rfc2617#section-1.2
     if realm:
+        check_http_header_value('realm', realm)
         # NOTE: realm should *not* be escaped
         authorization_header_parameters = ('realm="%s", ' % realm +
                                            authorization_header_parameters)
