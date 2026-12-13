@@ -88,3 +88,15 @@ class ParameterTests(TestCase):
         self.assertEqual(
             prepare_request_uri_query(self.auth_and_data, url),
             request_uri_query)
+
+    def test_prepare_headers_rejects_unsafe_realm(self):
+        for value in ('legit\r\nX-Injected: evil', 'legit\nX-Injected: evil',
+                      'a\0b', 'a\x1fb', 'a", oauth_nonce="forged',
+                      'r\u00e9alm'):
+            with self.subTest(value=repr(value)), \
+                    self.assertRaises(ValueError):
+                prepare_headers(self.auth_only_params, realm=value)
+        self.assertIn(
+            'realm="testrealm"',
+            prepare_headers(self.auth_only_params,
+                            realm=self.realm)['Authorization'])

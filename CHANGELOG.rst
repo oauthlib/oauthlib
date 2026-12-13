@@ -3,6 +3,12 @@ Changelog
 
 Unreleased:
 ------------------
+OAuth2.0 Client:
+* ``prepare_bearer_headers``, ``prepare_mac_header`` and OAuth1
+  ``prepare_headers`` now reject CR/LF, control characters, double
+  quotes and non-ASCII characters in the token and realm values
+  embedded in the ``Authorization`` header, completing the header
+  injection checks applied to MAC ``nonce``/``ext`` in #982.
 OAuth2.0 Provider:
 * **Breaking**: #988: PKCE parameters are now validated against RFC 7636
   syntax. ``code_verifier`` must be 43-128 unreserved ASCII characters

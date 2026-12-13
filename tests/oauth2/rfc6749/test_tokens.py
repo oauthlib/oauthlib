@@ -140,6 +140,23 @@ class TokenTest(TestCase):
         self.assertIn('Authorization',
                       prepare_mac_header(**{**self.mac_plain, 'ext': 'a,b,c'}))
 
+    def test_prepare_mac_header_rejects_unsafe_token(self):
+        for value in ('legit\r\nX-Injected: evil', 'legit\nX-Injected: evil',
+                      'a\0b', 'a\x1fb', 'a", mac="forged', 'tok\u00e9n'):
+            with self.subTest(value=repr(value)), \
+                    self.assertRaises(ValueError):
+                prepare_mac_header(**{**self.mac_plain, 'token': value})
+
+    def test_prepare_bearer_headers_rejects_unsafe_token(self):
+        for value in ('legit\r\nX-Injected: evil', 'legit\nX-Injected: evil',
+                      'a\0b', 'a\x1fb', 'a"b', 'tok\u00e9n'):
+            with self.subTest(value=repr(value)), \
+                    self.assertRaises(ValueError):
+                prepare_bearer_headers(value)
+        self.assertEqual(
+            prepare_bearer_headers('abc-DEF_123.~+/=')['Authorization'],
+            'Bearer abc-DEF_123.~+/=')
+
     def test_prepare_bearer_request(self):
         """Verify proper addition of bearer tokens to requests.
 
