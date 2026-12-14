@@ -67,6 +67,18 @@ class ParameterTests(TestCase):
             prepare_headers(self.auth_only_params, {}, realm=self.realm),
             {'Authorization': self.withrealm_authorization_header})
 
+    def test_prepare_headers_rejects_unsafe_realm(self):
+        for realm in (
+            'r", oauth_token="attacker',
+            'legit\r\nX-Injected: evil',
+            'legit\nX-Injected: evil',
+            'legit\0',
+            'r\u00e9alm',
+        ):
+            with self.subTest(realm=repr(realm)), \
+                    self.assertRaises(ValueError):
+                prepare_headers(self.auth_only_params, {}, realm=realm)
+
     def test_prepare_headers_ignore_data(self):
         self.assertEqual(
             prepare_headers(self.auth_and_data, {}),

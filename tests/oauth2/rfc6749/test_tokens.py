@@ -91,6 +91,11 @@ class TokenTest(TestCase):
 
     def test_prepare_mac_header_rejects_unsafe_values(self):
         for field, value in (
+            ('token', 'legit\r\nX-Injected: evil'),
+            ('token', 'legit\nX-Injected: evil'),
+            ('token', 'legit\0'),
+            ('token', 't", ext="pwned'),
+            ('token', 'l\u00e9git'),
             ('nonce', 'legit\r\nX-Injected: evil'),
             ('nonce', 'legit\nX-Injected: evil'),
             ('nonce', 'legit\0'),
@@ -149,6 +154,18 @@ class TokenTest(TestCase):
         self.assertEqual(prepare_bearer_headers(self.token), self.bearer_headers)
         self.assertEqual(prepare_bearer_body(self.token), self.bearer_body)
         self.assertEqual(prepare_bearer_uri(self.token, uri=self.uri), self.bearer_uri)
+
+    def test_prepare_bearer_headers_rejects_unsafe_token(self):
+        for token in (
+            'legit\r\nX-Injected: evil',
+            'legit\nX-Injected: evil',
+            'legit\0',
+            'legit"',
+            'l\u00e9git',
+        ):
+            with self.subTest(token=repr(token)), \
+                    self.assertRaises(ValueError):
+                prepare_bearer_headers(token)
 
     def test_valid_bearer_is_validated(self):
         request_validator = mock.MagicMock()
