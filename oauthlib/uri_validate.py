@@ -167,14 +167,14 @@ relative_ref = r"%(relative_part)s (?: \? %(query)s)? (?: \# %(fragment)s)?" % l
 )
 
 # URI           = scheme ":" hier-part [ "?" query ] [ "#" fragment ]
-URI = r"^(?: %(scheme)s : %(hier_part)s (?: \? %(query)s )? (?: \# %(fragment)s )? )$" % locals(
+URI = r"^(?: %(scheme)s : %(hier_part)s (?: \? %(query)s )? (?: \# %(fragment)s )? )\Z" % locals(
 )
 
 #   URI-reference = URI / relative-ref
-URI_reference = r"^(?: %(URI)s | %(relative_ref)s )$" % locals()
+URI_reference = r"^(?: %(URI)s | %(relative_ref)s )\Z" % locals()
 
 #   absolute-URI  = scheme ":" hier-part [ "?" query ]
-absolute_URI = r"^(?: %(scheme)s : %(hier_part)s (?: \? %(query)s )? )$" % locals()  # noqa: N816
+absolute_URI = r"^(?: %(scheme)s : %(hier_part)s (?: \? %(query)s )? )\Z" % locals()  # noqa: N816
 
 
 def is_uri(uri):

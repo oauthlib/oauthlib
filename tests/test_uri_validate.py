@@ -1,7 +1,7 @@
 from datetime import datetime
 import unittest
 
-from oauthlib.uri_validate import is_absolute_uri
+from oauthlib.uri_validate import is_absolute_uri, is_uri, is_uri_reference
 
 from tests.unittest import TestCase
 
@@ -34,6 +34,15 @@ class UriValidateTest(TestCase):
         self.assertIsNone(is_absolute_uri('http://example.com:80/path?foo&bar#fruit'))
         self.assertIsNone(is_absolute_uri('http://example.com:80/path?foo=1&bar#fruit=banana'))
         self.assertIsNone(is_absolute_uri('http://example.com:80/path?foo=1&bar=2#fruit=banana&bar=foo'))
+
+    def test_trailing_newline_forbidden(self):
+        self.assertIsNone(is_absolute_uri('https://example.com/path\n'))
+        self.assertIsNone(is_uri('https://example.com/path\n'))
+        self.assertIsNone(is_uri_reference('https://example.com/path\n'))
+        self.assertIsNone(is_uri_reference('/path\n'))
+        self.assertIsNotNone(is_absolute_uri('https://example.com/path'))
+        self.assertIsNotNone(is_uri('https://example.com/path'))
+        self.assertIsNotNone(is_uri_reference('/path'))
 
     def test_custom_scheme(self):
         self.assertIsNotNone(is_absolute_uri('com.example.bundle.id://'))
