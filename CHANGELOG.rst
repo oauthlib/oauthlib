@@ -46,6 +46,10 @@ Misc:
 * ``Request.__repr__`` sanitization now keeps the parameter name instead of
   replacing it with a ``\x01`` control character (missing ``r`` prefix on the
   ``re.sub`` replacement template).
+* ``uri_validate`` now anchors ``is_uri``, ``is_uri_reference`` and
+  ``is_absolute_uri`` with ``\Z`` instead of ``$``, so a URI whose only defect
+  is a single trailing newline is rejected rather than accepted (``$`` matches
+  just before a final ``\n``).
 
 4.0.0 (2026-09-28):
 ------------------
