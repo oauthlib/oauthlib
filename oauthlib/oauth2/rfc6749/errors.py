@@ -412,7 +412,16 @@ def raise_from_error(error, params=None):
         'uri': params.get('error_uri'),
         'state': params.get('state')
     }
-    for _, cls in inspect.getmembers(sys.modules[__name__], inspect.isclass):
-        if cls.error == error:
-            raise cls(**kwargs)
+    # Only consider classes that define `error` themselves, so subclasses
+    # that merely inherit a code (e.g. InvalidClientIdError inheriting
+    # `invalid_request`) are not picked at random. Prefer the fatal
+    # class when a code is shared with an OAuth2Error, which keeps the type
+    # that parse_authorization_code_response() has always raised.
+    candidates = [
+        cls for _, cls in inspect.getmembers(sys.modules[__name__], inspect.isclass)
+        if 'error' in vars(cls) and cls.error == error
+    ]
+    candidates.sort(key=lambda cls: not issubclass(cls, FatalClientError))
+    if candidates:
+        raise candidates[0](**kwargs)
     raise CustomOAuth2Error(error=error, **kwargs)
