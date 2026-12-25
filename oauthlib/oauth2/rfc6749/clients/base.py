@@ -484,7 +484,7 @@ class Client:
         See `RFC7636 Section 4.2`_
 
         :param code_verifier: REQUIRED. The **code_verifier** generated from `create_code_verifier()`.
-        :param code_challenge_method: OPTIONAL. The method used to derive the **code_challenge**. Acceptable values include `S256`. DEFAULT is `plain`.
+        :param code_challenge_method: OPTIONAL. The method used to derive the **code_challenge**. Acceptable values are `plain` and `S256`. DEFAULT is `plain`.
 
                The client then creates a code challenge derived from the code
                verifier by using one of the following transformations on the code
@@ -506,25 +506,26 @@ class Client:
 
         .. _`RFC7636 Section 4.2`: https://tools.ietf.org/html/rfc7636#section-4.2
         """
-        code_challenge = None
-
         if code_verifier is None:
             raise ValueError("Invalid code_verifier")
 
         if code_challenge_method is None:
             code_challenge_method = "plain"
-            self.code_challenge_method = code_challenge_method
-            code_challenge = code_verifier
-            self.code_challenge = code_challenge
 
-        if code_challenge_method == "S256":
+        if code_challenge_method == "plain":
+            code_challenge = code_verifier
+        elif code_challenge_method == "S256":
             h = hashlib.sha256()
             h.update(code_verifier.encode(encoding='ascii'))
             sha256_val = h.digest()
             code_challenge = bytes.decode(base64.urlsafe_b64encode(sha256_val))
             # replace '+' with '-', '/' with '_', and remove trailing '='
             code_challenge = code_challenge.replace("+", "-").replace("/", "_").replace("=", "")
-            self.code_challenge = code_challenge
+        else:
+            raise ValueError("Unsupported code_challenge_method: %s" % code_challenge_method)
+
+        self.code_challenge_method = code_challenge_method
+        self.code_challenge = code_challenge
 
         return code_challenge
 

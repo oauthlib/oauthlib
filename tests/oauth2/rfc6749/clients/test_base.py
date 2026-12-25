@@ -322,13 +322,68 @@ class ClientTest(TestCase):
 
         # if no code_challenge_method specified, code_challenge = code_verifier
         self.assertEqual(code_challenge_plain, client.code_verifier)
+        self.assertEqual(client.code_challenge, code_verifier)
+        self.assertEqual(client.code_challenge_method, "plain")
+
+    def test_create_code_challenge_plain_explicit(self):
+        client = Client(self.client_id)
+        code_verifier = client.create_code_verifier(length=128)
+        code_challenge_plain = client.create_code_challenge(
+            code_verifier=code_verifier, code_challenge_method='plain')
+
+        self.assertEqual(code_challenge_plain, code_verifier)
+        self.assertEqual(client.code_challenge, code_verifier)
         self.assertEqual(client.code_challenge_method, "plain")
 
     def test_create_code_challenge_s256(self):
         client = Client(self.client_id)
-        code_verifier = client.create_code_verifier(length=128)
-        code_challenge_s256 = client.create_code_challenge(code_verifier=code_verifier, code_challenge_method='S256')
-        self.assertEqual(code_challenge_s256, client.code_challenge)
+        # RFC 7636 Appendix B test vector
+        code_verifier = 'dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk'
+        expected_challenge = 'E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM'
+        code_challenge_s256 = client.create_code_challenge(
+            code_verifier=code_verifier, code_challenge_method='S256')
+        self.assertEqual(code_challenge_s256, expected_challenge)
+        self.assertEqual(client.code_challenge, expected_challenge)
+        self.assertEqual(client.code_challenge_method, 'S256')
+
+    def test_create_code_challenge_switches_method(self):
+        client = Client(self.client_id)
+        code_verifier = client.create_code_verifier(length=43)
+
+        plain_challenge = client.create_code_challenge(code_verifier)
+        self.assertEqual(plain_challenge, code_verifier)
+        self.assertEqual(client.code_challenge_method, 'plain')
+
+        s256_challenge = client.create_code_challenge(
+            code_verifier, code_challenge_method='S256')
+        self.assertNotEqual(s256_challenge, code_verifier)
+        self.assertEqual(client.code_challenge, s256_challenge)
+        self.assertEqual(client.code_challenge_method, 'S256')
+
+        plain_challenge_again = client.create_code_challenge(
+            code_verifier, code_challenge_method='plain')
+        self.assertEqual(plain_challenge_again, code_verifier)
+        self.assertEqual(client.code_challenge, code_verifier)
+        self.assertEqual(client.code_challenge_method, 'plain')
+
+    def test_create_code_challenge_unsupported_method(self):
+        client = Client(self.client_id)
+        code_verifier = client.create_code_verifier(length=43)
+        initial_challenge = client.create_code_challenge(
+            code_verifier, code_challenge_method='S256')
+
+        for method in ('s256', 'PLAIN', 'SHA256', '', 'invalid'):
+            with self.subTest(method=method):
+                with self.assertRaises(ValueError):
+                    client.create_code_challenge(
+                        code_verifier, code_challenge_method=method)
+                self.assertEqual(client.code_challenge, initial_challenge)
+                self.assertEqual(client.code_challenge_method, 'S256')
+
+    def test_create_code_challenge_none_verifier(self):
+        client = Client(self.client_id)
+        with self.assertRaises(ValueError):
+            client.create_code_challenge(None)
 
     def test_parse_token_response_expires_at_types(self):
         for title, fieldjson, expected, generated in [
