@@ -19,6 +19,16 @@ class UriValidateTest(TestCase):
         self.assertIsNotNone(is_absolute_uri('http://example.com/path'))
         self.assertIsNotNone(is_absolute_uri('http://example.com:80/path'))
 
+    def test_userinfo(self):
+        self.assertIsNotNone(is_absolute_uri('https://u@example.com/cb'))
+        self.assertIsNotNone(is_absolute_uri('https://user@example.com/cb'))
+        self.assertIsNotNone(is_absolute_uri('https://user:pass@example.com/cb'))
+        self.assertIsNotNone(is_absolute_uri('https://us!er$name@example.com/cb'))
+        self.assertIsNotNone(is_absolute_uri('https://us%20er@example.com/cb'))
+
+        self.assertIsNone(is_absolute_uri('https://user name@example.com/cb'))
+        self.assertIsNone(is_absolute_uri('https://user@name@example.com/cb'))
+
     def test_query(self):
         self.assertIsNotNone(is_absolute_uri('http://example.com:80/path?foo'))
         self.assertIsNotNone(is_absolute_uri('http://example.com:80/path?foo=bar'))
