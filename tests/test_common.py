@@ -48,6 +48,10 @@ class EncodingTest(TestCase):
         self.assertRaises(ValueError, urldecode, '%RA')
         self.assertRaises(ValueError, urldecode, '%AR')
         self.assertRaises(ValueError, urldecode, '%RR')
+        self.assertCountEqual(urldecode(b'foo=bar&baz=qux'),
+                              [('foo', 'bar'), ('baz', 'qux')])
+        self.assertRaises(ValueError, urldecode, b'foo bar')
+        self.assertRaises(ValueError, urldecode, b'foo=\xff')
 
 
 class ParameterTest(TestCase):
@@ -61,6 +65,11 @@ class ParameterTest(TestCase):
     def test_extract_params_formencoded(self):
         self.assertCountEqual(extract_params(PARAMS_FORMENCODED),
                               PARAMS_TWOTUPLE)
+
+    def test_extract_params_bytes(self):
+        self.assertCountEqual(extract_params(PARAMS_FORMENCODED.encode('utf-8')),
+                              PARAMS_TWOTUPLE)
+        self.assertIsNone(extract_params(b'foo=\xff'))
 
     def test_extract_params_blank_string(self):
         self.assertCountEqual(extract_params(''), [])
