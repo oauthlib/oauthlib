@@ -163,6 +163,9 @@ def urldecode(query):
     a ValueError will be raised. urllib.parse_qsl will only raise errors if
     any of name-value pairs omits the equals sign.
     """
+    if isinstance(query, bytes):
+        query = query.decode('utf-8')
+
     # Check if query contains invalid characters
     if query and not set(query) <= urlencoded:
         error = ("Error trying to decode a non urlencoded string. "
