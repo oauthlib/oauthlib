@@ -272,6 +272,46 @@ class RequestTest(TestCase):
         r = Request(URI, body='token=')
         self.assertIn('token=', repr(r))
 
+    def test_sanitizing_uri_query_credentials(self):
+        """Credentials in the URI query are redacted like body ones."""
+        uri = URI + '/cb?access_token=bar&client_id=foo&state=xyz'
+        r = Request(uri)
+        self.assertNotIn('bar', repr(r))
+        self.assertIn('access_token=<SANITIZED>', repr(r))
+        self.assertIn('client_id=foo', repr(r))
+        self.assertIn('state=xyz', repr(r))
+        # Double-check we didn't modify the underlying object:
+        self.assertEqual(r.uri, uri)
+
+        r = Request(URI + '/cb?client_secret=bar&code=baz')
+        self.assertNotIn('bar', repr(r))
+        self.assertNotIn('baz', repr(r))
+        self.assertIn('client_secret=<SANITIZED>', repr(r))
+        self.assertIn('code=<SANITIZED>', repr(r))
+
+    def test_sanitizing_uri_fragment_credentials(self):
+        """Implicit-flow fragments carry access_token; redact it too."""
+        r = Request(URI + '/cb#access_token=bar&token_type=bearer')
+        self.assertNotIn('bar', repr(r))
+        self.assertIn('access_token=<SANITIZED>', repr(r))
+
+    def test_sanitizing_uri_userinfo_password(self):
+        r = Request('https://user:bar@www.someuri.com/cb?state=xyz')
+        self.assertNotIn('bar', repr(r))
+        self.assertIn('https://user:<SANITIZED>@www.someuri.com', repr(r))
+        self.assertIn('state=xyz', repr(r))
+
+    def test_sanitizing_encoded_parameter_name(self):
+        """A percent-encoded name cannot smuggle a credential past."""
+        r = Request(URI + '/cb?%63lient_secret=bar')
+        self.assertNotIn('bar', repr(r))
+
+    def test_sanitizing_secret_and_code_body(self):
+        r = Request(URI, body='client_secret=bar&code=baz&client_id=foo')
+        self.assertNotIn('bar', repr(r))
+        self.assertNotIn('baz', repr(r))
+        self.assertIn('client_id=foo', repr(r))
+
     def test_sanitizing_is_linear_time(self):
         """Adversarial bodies must not cause catastrophic backtracking."""
         for body in ('a' * 10000, 'a' * 10000 + '=', 'token' * 5000,
