@@ -33,7 +33,8 @@ UNICODE_ASCII_CHARACTER_SET = ('abcdefghijklmnopqrstuvwxyz'
 CLIENT_ID_CHARACTER_SET = (r' !"#$%&\'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMN'
                            'OPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{|}')
 
-SANITIZE_KEY_PATTERN = re.compile(r'password|token', re.IGNORECASE)
+SANITIZE_KEY_PATTERN = re.compile(
+    r'password|token|secret|code|assertion', re.IGNORECASE)
 INVALID_HEX_PATTERN = re.compile(r'%[^0-9A-Fa-f]|%[0-9A-Fa-f][^0-9A-Fa-f]')
 
 always_safe = ('ABCDEFGHIJKLMNOPQRSTUVWXYZ'
@@ -398,18 +399,52 @@ def to_unicode(data, encoding='UTF-8'):
 
 
 def _sanitize_body(body):
-    """Redact values of parameters whose name mentions password or token.
+    """Redact values of parameters whose name mentions a credential.
 
     Linear-time replacement for the former SANITIZE_PATTERN regex, whose
     backtracking made ``repr(Request)`` pathological on adversarial bodies
-    when debug mode is enabled.
+    when debug mode is enabled. Parameter names are percent-decoded before
+    matching so an encoded name cannot smuggle a credential past the check.
     """
     parts = re.split(r'([&;])', body)
     for i in range(0, len(parts), 2):
         name, sep, value = parts[i].partition('=')
-        if sep and value and SANITIZE_KEY_PATTERN.search(name):
+        if sep and value and SANITIZE_KEY_PATTERN.search(
+                urlparse.unquote_plus(name)):
             parts[i] = name + '=<SANITIZED>'
     return ''.join(parts)
+
+
+def _sanitize_uri(uri):
+    """Redact credentials embedded in a URI for ``repr(Request)``.
+
+    The query string and fragment carry the same credential parameters as
+    a form body (``access_token`` in an implicit-flow fragment, ``code``
+    and ``client_secret`` in a query), and the authority may carry a
+    userinfo password. Everything else is left byte-identical so the
+    repr stays useful for debugging.
+    """
+    base, hash_sep, fragment = uri.partition('#')
+    if hash_sep:
+        fragment = _sanitize_body(fragment)
+    base, query_sep, query = base.partition('?')
+    if query_sep:
+        query = _sanitize_body(query)
+    scheme_end = base.find('://')
+    if scheme_end != -1:
+        authority_start = scheme_end + 3
+        authority_end = base.find('/', authority_start)
+        if authority_end == -1:
+            authority_end = len(base)
+        authority = base[authority_start:authority_end]
+        userinfo, at_sep, host = authority.rpartition('@')
+        if at_sep:
+            user, colon_sep, _password = userinfo.partition(':')
+            if colon_sep:
+                authority = user + ':<SANITIZED>@' + host
+                base = (base[:authority_start] + authority
+                        + base[authority_end:])
+    return base + query_sep + query + hash_sep + fragment
 
 
 class CaseInsensitiveDict(dict):
@@ -532,7 +567,7 @@ class Request:
         if 'Authorization' in headers:
             headers['Authorization'] = '<SANITIZED>'
         return '<oauthlib.Request url="{}", http_method="{}", headers="{}", body="{}">'.format(
-            self.uri, self.http_method, headers, body)
+            _sanitize_uri(str(self.uri)), self.http_method, headers, body)
 
     @property
     def uri_query(self):
