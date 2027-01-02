@@ -73,18 +73,18 @@ def prepare_grant_uri(uri, client_id, response_type, redirect_uri=None,
     params = [(('response_type', response_type)),
               (('client_id', client_id))]
 
-    if redirect_uri:
+    if redirect_uri is not None:
         params.append(('redirect_uri', redirect_uri))
-    if scope:
+    if scope is not None:
         params.append(('scope', list_to_scope(scope)))
-    if state:
+    if state is not None:
         params.append(('state', state))
     if code_challenge is not None:
         params.append(('code_challenge', code_challenge))
         params.append(('code_challenge_method', code_challenge_method))
 
     for k in kwargs:
-        if kwargs[k]:
+        if kwargs[k] is not None:
             params.append((str(k), kwargs[k]))
 
     return add_params_to_uri(uri, params)
@@ -165,7 +165,7 @@ def prepare_token_request(grant_type, body='', include_client_id=True, code_veri
 
     # this handles: `code`, `redirect_uri`, and other undocumented params
     for k in kwargs:
-        if kwargs[k]:
+        if kwargs[k] is not None:
             params.append((str(k), kwargs[k]))
 
     return add_params_to_qs(body, params)
@@ -220,7 +220,7 @@ def prepare_token_revocation_request(url, token, token_type_hint="access_token",
         raise TypeError("prepare_token_revocation_request() got an unexpected keyword argument 'callback'")
 
     for k in kwargs:
-        if kwargs[k]:
+        if kwargs[k] is not None:
             params.append((str(k), kwargs[k]))
 
     headers = {'Content-Type': 'application/x-www-form-urlencoded'}
