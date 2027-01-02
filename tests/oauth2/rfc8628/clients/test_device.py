@@ -61,3 +61,8 @@ class DeviceClientTest(TestCase):
 
         uri = client.prepare_request_uri(self.uri, scope=self.scope)
         self.assertURLEqual(uri, self.uri_scope)
+
+    def test_request_uri_preserves_falsy_parameters(self):
+        client = DeviceClient(self.client_id)
+        uri = client.prepare_request_uri(self.uri, scope=[], custom=0)
+        self.assertIn('scope=&custom=0', uri)
