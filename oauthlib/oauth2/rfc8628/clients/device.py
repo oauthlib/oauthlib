@@ -42,11 +42,11 @@ class DeviceClient(Client):
         if self.client_secret is not None:
             params.append(('client_secret', self.client_secret))
 
-        if scope:
+        if scope is not None:
             params.append(('scope', list_to_scope(scope)))
 
         for k,v in kwargs.items():
-            if v:
+            if v is not None:
                 params.append((str(k), v))
 
         return add_params_to_uri(uri, params)
