@@ -208,6 +208,27 @@ class ParameterTests(TestCase):
         self.assertFormBodyEqual(prepare_token_request(**self.cred_grant), self.cred_body)
         self.assertFormBodyEqual(prepare_token_request(**self.grant_body_pkce), self.auth_grant_body_pkce)
 
+    def test_prepare_preserves_falsy_parameters(self):
+        """Explicit 0/empty parameters are sent; only None is omitted."""
+        uri = prepare_grant_uri(
+            'https://server.example.com/authorize', 's6BhdRkqt3', 'code',
+            scope=[], state='', max_age=0)
+        self.assertIn('scope=&state=&max_age=0', uri)
+
+        body = prepare_token_request(
+            'password', username='', password='', custom=0)
+        self.assertFormBodyEqual(
+            body, 'grant_type=password&username=&password=&custom=0')
+
+        _, _, body = prepare_token_revocation_request(
+            'https://server.example.com/revoke', 'token', custom=0)
+        self.assertFormBodyEqual(body, 'token=token&token_type_hint=access_token&custom=0')
+
+        # None remains the omission sentinel used by internal callers.
+        body = prepare_token_request(
+            'authorization_code', code='x', redirect_uri=None, scope=None)
+        self.assertFormBodyEqual(body, 'grant_type=authorization_code&code=x')
+
     def test_prepare_token_revocation_request_rejects_callback(self):
         with self.assertRaisesRegex(
                 TypeError,
